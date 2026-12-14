@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NOVERSE JAM — Dance Workshops · Bangalore</title>
+  <meta name="description" content="NOVERSE JAM — two dance workshops with Rajaram at Dance Bangalore, 9–10 January 2027. First 20 slots are Early Bird." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="NOVERSE" />
+  <meta property="og:title" content="NOVERSE JAM — Dance Workshops · Bangalore" />
+  <meta property="og:description" content="Two workshops with Rajaram at Dance Bangalore, 9–10 January 2027. First 20 slots are Early Bird." />
+  <meta property="og:image" content="assets/logo.png" />
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="preload" as="image" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="page-home">
+
+  <!-- fixed chain backdrop -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg__layer bg__layer--l"></div>
+    <div class="bg__layer bg__layer--r"></div>
+  </div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main>
+    <!-- ── loading screen / the mark + tagline ─────────────────── -->
+    <div class="home" id="home" role="status" aria-live="polite" aria-label="Loading NOVERSE workshops">
+      <div class="home__mark">
+        <img src="assets/logo.png" alt="NOVERSE" draggable="false" />
+      </div>
+      <p class="home__tagline">No Boundaries, No Limits</p>
+      <div class="home__loader" aria-hidden="true"><span></span></div>
+    </div>
+
+    <!-- ── workshops grid ──────────────────────────────────────── -->
+    <section class="grid-screen" id="gridScreen" aria-labelledby="gridTitle" hidden>
+      <div class="grid-wrap">
+        <header class="grid-head">
+          <div class="grid-eyebrow"><span class="dot"></span> Upcoming · 2026 / 27</div>
+          <h1 class="grid-title" id="gridTitle">
+            <span class="grid-title__out">Workshops</span>
+            <span class="grid-title__fill">&amp; Battles</span>
+          </h1>
+          <p class="grid-sub">Pick your room. Lock your spot. <span>The chain only moves forward.</span></p>
+        </header>
+
+        <div class="events-grid" id="eventsGrid"></div>
+
+        <footer class="grid-foot">
+          <span>© 2027 Noverse</span>
+          <span>Bangalore · 9–10 Jan 2027</span>
+          <a href="https://instagram.com/noversejam" target="_blank" rel="noopener">@noversejam</a>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <noscript>
+    <div class="state-center" style="position:relative;z-index:6;min-height:100vh">
+      <h2>JavaScript required</h2>
+      <p>Enable JavaScript to enter the NOVERSE workshop grid.</p>
+    </div>
+  </noscript>
+
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
