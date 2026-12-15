@@ -218,7 +218,7 @@ export const EVENTS = [
     venueShort: 'BANGALORE · INDIA',
     earlyBirdSlots: 20,
     totalSlots: 90,
-    enrolled: 12,
+    enrolled: 0,
     art: 1,
     poster: 'assets/posters/rajaram.jpg',
     rawPoster: true,
@@ -226,7 +226,7 @@ export const EVENTS = [
     contactPhone: '+918951191450',
     contactDisplay: '+91 895 1191 450',
     description:
-      'NOVERSE lands in Bangalore for two nights with Rajaram. Two songs, two rooms, one chain — Song 01 is Use Your Body, Song 02 is Twist.\n\nBook one workshop or run both. First 20 slots get the early bird price; the rest move to registration.',
+      'NOVERSE lands in Bangalore for two nights with Rajaram. Two songs, two rooms, one chain — Song 01 is Use Your Body, Song 02 is Twist.\n\nBook one workshop or run both. First 20 slots per option get the early bird price; the rest move to registration.',
     pricing: {
       single: { early: 799, regular: 999 },
       double: { early: 1499, regular: 1799 }
@@ -234,126 +234,6 @@ export const EVENTS = [
     sessions: [
       { id: 's1', name: 'Song 01 — Use Your Body', day: '2027-01-09', start: '18:00', end: '21:00', badge: 'Day One' },
       { id: 's2', name: 'Song 02 — Twist', day: '2027-01-10', start: '18:00', end: '21:00', badge: 'Day Two' }
-    ]
-  },
-  {
-    id: 131,
-    code: 'W/02',
-    title: 'Redline — Popping & Locking Intensive',
-    short: 'REDLINE',
-    kicker: 'POPPING · LOCKING',
-    artist: 'VEX',
-    date: '2027-01-16',
-    venue: 'Noverse Lab · Lower Parel',
-    venueShort: 'LOWER PAREL · MUMBAI',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    enrolled: 11,
-    art: 2,
-    instagram: '@vex.pops',
-    description:
-      'VEX opens up the mechanics behind popping and locking — hits, stops, isolations, wrist-o-rolls and the kind of control that makes every beat land harder.\n\nThree hours, zero fluff. Wear something you can move in and bring a water bottle.',
-    pricing: {
-      single: { early: 999, regular: 1099 }
-    },
-    sessions: [
-      { id: 's1', name: 'Full Intensive', start: '17:00', end: '20:00' }
-    ]
-  },
-  {
-    id: 132,
-    code: 'W/03',
-    title: 'Midnight Chrome — Heels Choreography',
-    short: 'MIDNIGHT CHROME',
-    kicker: 'HEELS · CHOREOGRAPHY',
-    artist: 'NYX',
-    date: '2027-01-23',
-    venue: 'Noverse Studio · Bandra West',
-    venueShort: 'BANDRA W. · MUMBAI',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    enrolled: 19,
-    art: 3,
-    instagram: '@nyx.heels',
-    description:
-      'NYX brings the midnight energy: slow, deliberate heels technique, then a full choreography built around control, lines and a little menace.\n\nHeels optional for the first hour, encouraged for the second. Knee pads welcome.',
-    pricing: {
-      single: { early: 899, regular: 999 }
-    },
-    sessions: [
-      { id: 's1', name: 'Technique + Choreo', start: '19:00', end: '21:00' }
-    ]
-  },
-  {
-    id: 133,
-    code: 'B/04',
-    title: 'Chain Reaction — 2v2 Battle Night',
-    short: 'CHAIN REACTION',
-    kicker: '2V2 ALL-STYLE BATTLE',
-    artist: 'ALL CREWS',
-    date: '2027-01-30',
-    venue: 'The Yard · Andheri East',
-    venueShort: 'ANDHERI E. · MUMBAI',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    enrolled: 64,
-    art: 4,
-    instagram: '@noverse.battles',
-    description:
-      'Eight crews. One chain. A 2v2 all-style bracket with a live DJ, no pre-made sets and a crowd that decides everything.\n\nDoors 6:00 PM, first battle 6:30 PM. Register your duo or grab a pass at the door.',
-    pricing: {
-      single: { early: 399, regular: 499 }
-    },
-    sessions: [
-      { id: 's1', name: '2v2 Open Bracket', start: '18:00', end: '22:00' }
-    ]
-  },
-  {
-    id: 134,
-    code: 'W/05',
-    title: 'Liquid Metal — Krump Foundation',
-    short: 'LIQUID METAL',
-    kicker: 'KRUMP · FOUNDATION',
-    artist: 'ROOK',
-    date: '2027-02-06',
-    venue: 'Noverse Lab · Lower Parel',
-    venueShort: 'LOWER PAREL · MUMBAI',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    enrolled: 8,
-    art: 5,
-    instagram: '@rook.krump',
-    description:
-      'ROOK walks you through the foundation of Krump — stomps, chest pops, arm swings and the discipline that turns raw energy into something clean.\n\nExpect a heavy warm-up, a lab on musicality and a final cypher to close the night.',
-    pricing: {
-      single: { early: 699, regular: 799 }
-    },
-    sessions: [
-      { id: 's1', name: 'Foundation + Cypher', start: '17:00', end: '19:30' }
-    ]
-  },
-  {
-    id: 135,
-    code: 'W/06',
-    title: 'Neon Ritual — Bollywood Fusion',
-    short: 'NEON RITUAL',
-    kicker: 'BOLLYWOOD · FUSION',
-    artist: 'AARA',
-    date: '2027-02-13',
-    venue: 'Noverse Studio · Bandra West',
-    venueShort: 'BANDRA W. · MUMBAI',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    enrolled: 30,
-    art: 6,
-    instagram: '@aara.flows',
-    description:
-      'AARA blends desi drama with modern groove — mudras and swagger, thunderous beats and a full Bollywood-fusion routine built to be performed, not just learned.\n\nAll levels welcome. Bring water, a towel and your loudest energy.',
-    pricing: {
-      single: { early: 799, regular: 899 }
-    },
-    sessions: [
-      { id: 's1', name: 'Full Routine', start: '18:00', end: '20:30' }
     ]
   }
 ];

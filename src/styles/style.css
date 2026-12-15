@@ -188,7 +188,7 @@ img { max-width: 100%; }
   transform-origin: left center;
   background: linear-gradient(90deg, rgba(255, 42, 34, .4), #ff4f43 55%, #ffd3a0);
   box-shadow: 0 0 14px rgba(255, 40, 30, .8);
-  animation: loaderFill 2.4s linear both;
+  animation: loaderFill 4.4s linear both;
 }
 
 body.is-grid .home {
@@ -224,27 +224,28 @@ body.is-grid .home__loader {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 15px;
-  border: 1px solid rgba(255, 255, 255, .14);
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 70, 58, .42);
   border-radius: 999px;
-  background: rgba(8, 2, 3, .45);
+  background: rgba(16, 4, 5, .78);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: rgba(255, 255, 255, .72);
-  font-size: 10.5px;
+  color: rgba(255, 255, 255, .92);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: .22em;
+  letter-spacing: .18em;
   text-transform: uppercase;
   text-decoration: none;
-  transition: color .25s, border-color .25s, background .25s, box-shadow .25s;
+  transition: color .25s, border-color .25s, background .25s, box-shadow .25s, transform .2s;
 }
 
-.back-link svg { width: 14px; height: 14px; }
+.back-link svg { width: 15px; height: 15px; color: #ff6a5e; }
 .back-link:hover {
   color: #fff;
-  border-color: rgba(255, 60, 50, .6);
-  background: rgba(255, 24, 24, .12);
-  box-shadow: 0 0 24px rgba(255, 0, 0, .22);
+  border-color: rgba(255, 70, 58, .8);
+  background: rgba(255, 24, 24, .18);
+  box-shadow: 0 0 24px rgba(255, 0, 0, .28);
+  transform: translateX(-2px);
 }
 
 .grid-head {
@@ -314,6 +315,11 @@ body.is-grid .home__loader {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(22px, 4.4vw, 38px) clamp(12px, 2.2vw, 22px);
+}
+
+.events-grid.is-single {
+  grid-template-columns: minmax(0, 410px);
+  justify-content: center;
 }
 
 .event-card {
@@ -655,16 +661,20 @@ body.is-grid .home__loader {
 .page-workshop { padding-bottom: 40px; }
 
 .ws-top {
-  position: relative;
-  z-index: 3;
+  position: sticky;
+  top: 0;
+  z-index: 20;
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(16px, 3vh, 26px) clamp(16px, 4vw, 40px);
+  padding: clamp(14px, 2.6vh, 22px) clamp(16px, 4vw, 40px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  background: linear-gradient(180deg, rgba(6, 2, 3, .9) 0%, rgba(6, 2, 3, .62) 72%, transparent 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .ws-brand { display: block; text-decoration: none; }

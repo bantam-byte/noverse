@@ -11,6 +11,7 @@ import {
 } from '../data/events';
 import { fetchLiveCounts, selectEventById } from '../store/eventsSlice';
 import { startBooking } from '../store/bookingSlice';
+import { markIntroSeen } from '../store/uiSlice';
 import Background from '../components/Background';
 import BookingForm from '../components/BookingForm';
 import Poster from '../components/Poster';
@@ -66,11 +67,11 @@ export default function WorkshopPage() {
       <Background />
 
       <header className="ws-top">
-        <Link className="back-link" to="/#workshops">
+        <Link className="back-link" to="/" onClick={() => dispatch(markIntroSeen())} aria-label="Back to workshops">
           <Icon name="arrowLeft" />
-          All workshops
+          Back to workshops
         </Link>
-        <Link className="ws-brand" to="/#workshops" aria-label="NOVERSE workshops">
+        <Link className="ws-brand" to="/" onClick={() => dispatch(markIntroSeen())} aria-label="NOVERSE workshops">
           <img src="/assets/logo.png" alt="NOVERSE" />
         </Link>
       </header>
@@ -116,29 +117,31 @@ export default function WorkshopPage() {
 
             <BookingForm event={event} />
 
-            <section className="ws-more" aria-labelledby="moreTitle">
-              <div className="ws-more__eyebrow">More to explore</div>
-              <h2 className="ws-more__title" id="moreTitle">Other upcoming sessions</h2>
-              <div className="ws-more__grid">
-                {moreEvents.map((other) => (
-                  <Link key={other.id} className="compact-card" to={'/workshop/' + other.id}>
-                    <div className="compact-card__poster"><Poster event={other} /></div>
-                    <div className="compact-card__title">{other.title}</div>
-                    <div className="compact-card__meta">
-                      <span>{dateRangeShort(other)}</span>
-                      <span className="price-badge">{money(priceOf(other))}</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
+            {moreEvents.length > 0 && (
+              <section className="ws-more" aria-labelledby="moreTitle">
+                <div className="ws-more__eyebrow">More to explore</div>
+                <h2 className="ws-more__title" id="moreTitle">Other upcoming sessions</h2>
+                <div className="ws-more__grid">
+                  {moreEvents.map((other) => (
+                    <Link key={other.id} className="compact-card" to={'/workshop/' + other.id}>
+                      <div className="compact-card__poster"><Poster event={other} /></div>
+                      <div className="compact-card__title">{other.title}</div>
+                      <div className="compact-card__meta">
+                        <span>{dateRangeShort(other)}</span>
+                        <span className="price-badge">{money(priceOf(other))}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         )}
       </main>
 
       <footer className="site-foot">
         <span>© 2027 NOVERSE</span>
-        <Link to="/#workshops">Workshops &amp; Battles</Link>
+        <Link to="/" onClick={() => dispatch(markIntroSeen())}>Workshops</Link>
         <span>No refunds · No ego</span>
       </footer>
     </>
@@ -146,12 +149,13 @@ export default function WorkshopPage() {
 }
 
 function NotFoundRoom() {
+  const dispatch = useDispatch();
   return (
     <div className="state-center">
       <div style={{ fontSize: 42 }}>⛓️</div>
       <h2>That room is closed</h2>
       <p>This session isn’t on the board anymore. Head back and pick another room.</p>
-      <Link className="back-link" to="/#workshops">← Browse all workshops</Link>
+      <Link className="back-link" to="/" onClick={() => dispatch(markIntroSeen())}>← Back to workshops</Link>
     </div>
   );
 }

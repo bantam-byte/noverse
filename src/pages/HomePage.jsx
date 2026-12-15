@@ -21,10 +21,11 @@ export default function HomePage() {
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   ).current;
-  const loadMs = prefersReduced ? 900 : 2400;
+  const loadMs = prefersReduced ? 1900 : 4400;
 
-  const hashTarget = location.hash === '#workshops';
-  const [isGrid, setIsGrid] = useState(introSeen || hashTarget);
+  /* Fresh loads and browser refreshes always replay the intro animation;
+     in-app Back navigation sets introSeen in Redux memory. */
+  const [isGrid, setIsGrid] = useState(Boolean(introSeen));
   const [gridVisible, setGridVisible] = useState(false);
   const homeRef = useRef(null);
 
@@ -45,20 +46,12 @@ export default function HomePage() {
     return () => clearTimeout(timer);
   }, [dispatch, isGrid, loadMs]);
 
-  /* Deep link / back link straight to the grid skips the intro. */
-  useEffect(() => {
-    if (location.hash === '#workshops' && !isGrid) {
-      dispatch(markIntroSeen());
-      setIsGrid(true);
-    }
-  }, [dispatch, isGrid, location.hash]);
-
-  /* Set the grid hash once, so refreshing or sharing keeps the grid view. */
+  /* Fetch live availability once the workshop grid is shown. */
   useEffect(() => {
     if (!isGrid) return;
     window.scrollTo(0, 0);
-    if (location.hash !== '#workshops') {
-      navigate({ pathname: '/', hash: '#workshops' }, { replace: true });
+    if (location.hash === '#workshops') {
+      navigate({ pathname: '/' }, { replace: true });
     }
     dispatch(fetchLiveCounts());
   }, [dispatch, isGrid, location.hash, navigate]);
@@ -131,7 +124,7 @@ export default function HomePage() {
                 <p className="grid-sub">Pick your room. Lock your spot. <span>The chain only moves forward.</span></p>
               </header>
 
-              <div className="events-grid" id="eventsGrid">
+              <div className={'events-grid' + (events.length === 1 ? ' is-single' : '')} id="eventsGrid">
                 {events.map((event, index) => (
                   <EventCard key={event.id} event={event} index={index} />
                 ))}

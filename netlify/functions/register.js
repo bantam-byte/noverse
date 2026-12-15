@@ -36,7 +36,11 @@ const HEADERS = [
 ];
 
 /* Server-side mirror of the public event catalogue. Prices are never taken
-   from the browser. Keep this in sync with src/data/events.js when events change. */
+   from the browser. Keep this in sync with src/data/events.js when events change.
+   Every workshop gets its own independent 20-slot Early Bird quota per option. */
+const DEFAULT_EARLY_BIRD_SLOTS = 20;
+const DEFAULT_TOTAL_SLOTS = 90;
+
 const EVENTS = {
   130: {
     title: 'Rajaram — NOVERSE Jam',
@@ -50,41 +54,6 @@ const EVENTS = {
       s1: 'Song 01 — Use Your Body',
       s2: 'Song 02 — Twist'
     }
-  },
-  131: {
-    title: 'Redline — Popping & Locking Intensive',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    pricing: { single: { early: 999, regular: 1099 } },
-    sessions: { s1: 'Full Intensive' }
-  },
-  132: {
-    title: 'Midnight Chrome — Heels Choreography',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    pricing: { single: { early: 899, regular: 999 } },
-    sessions: { s1: 'Technique + Choreo' }
-  },
-  133: {
-    title: 'Chain Reaction — 2v2 Battle Night',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    pricing: { single: { early: 399, regular: 499 } },
-    sessions: { s1: '2v2 Open Bracket' }
-  },
-  134: {
-    title: 'Liquid Metal — Krump Foundation',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    pricing: { single: { early: 699, regular: 799 } },
-    sessions: { s1: 'Foundation + Cypher' }
-  },
-  135: {
-    title: 'Neon Ritual — Bollywood Fusion',
-    earlyBirdSlots: 20,
-    totalSlots: 90,
-    pricing: { single: { early: 799, regular: 899 } },
-    sessions: { s1: 'Full Routine' }
   }
 };
 
@@ -113,8 +82,16 @@ function normalizeOptionCounts(event, rawCounts = {}) {
   return counts;
 }
 
+function earlyLimitFor(event) {
+  return Number(event.earlyBirdSlots || DEFAULT_EARLY_BIRD_SLOTS);
+}
+
+function totalLimitFor(event) {
+  return Number(event.totalSlots || DEFAULT_TOTAL_SLOTS);
+}
+
 function optionTierInfo(event, count) {
-  const early = event.earlyBirdSlots;
+  const early = earlyLimitFor(event);
   if (count < early) {
     const left = early - count;
     return {
@@ -192,19 +169,21 @@ function availability(eventId, enrolled, rawOptionCounts = {}) {
   });
 
   const anyEarlyOpen = Object.values(optionTiers).some((t) => t.tier === 'early');
-  const seatsLeft = Math.max(0, event.totalSlots - enrolled);
+  const earlyLimit = earlyLimitFor(event);
+  const totalLimit = totalLimitFor(event);
+  const seatsLeft = Math.max(0, totalLimit - enrolled);
 
   return {
     ok: true,
     eventId,
     enrolled,
-    earlyBirdSlots: event.earlyBirdSlots,
-    totalSlots: event.totalSlots,
+    earlyBirdSlots: earlyLimit,
+    totalSlots: totalLimit,
     seatsLeft,
     soldOut: seatsLeft <= 0,
     tier: anyEarlyOpen ? 'early' : 'regular',
     label: anyEarlyOpen ? 'Early Bird' : 'Registration',
-    note: anyEarlyOpen ? `First ${event.earlyBirdSlots} slots per option` : `After ${event.earlyBirdSlots} Early Bird slots`,
+    note: anyEarlyOpen ? `First ${earlyLimit} slots per option` : `After ${earlyLimit} Early Bird slots`,
     optionCounts,
     optionTiers
   };
@@ -338,9 +317,9 @@ async function handleWithDatabase(req, rawEventId) {
       totalEnrolled += cnt;
     });
 
-    if (totalEnrolled >= checked.event.totalSlots) {
+    if (totalEnrolled >= totalLimitFor(checked.event)) {
       await client.query('ROLLBACK');
-      return jsonResponse(409, { ok: false, error: `All ${checked.event.totalSlots} slots for this event are full.` }, METHODS);
+      return jsonResponse(409, { ok: false, error: `All ${totalLimitFor(checked.event)} slots for this event are full.` }, METHODS);
     }
 
     const dupRes = await client.query(
@@ -491,8 +470,8 @@ async function handleWithSheets(req, rawEventId) {
 
   const active = activeSheetRows(rows, checked.eventId);
   const enrolled = active.length;
-  if (enrolled >= checked.event.totalSlots) {
-    return jsonResponse(409, { ok: false, error: `All ${checked.event.totalSlots} slots for this event are full.` }, METHODS);
+  if (enrolled >= totalLimitFor(checked.event)) {
+    return jsonResponse(409, { ok: false, error: `All ${totalLimitFor(checked.event)} slots for this event are full.` }, METHODS);
   }
 
   const duplicate = active.some((row) => String(row[3] || '').trim().toLowerCase() === checked.email);
@@ -570,8 +549,8 @@ async function handleWithBlobs(req, rawEventId) {
   if (checked.error) return jsonResponse(400, { ok: false, error: checked.error }, METHODS);
 
   const summary = await readBlobEventSummary(store, checked.eventId);
-  if (summary.total >= checked.event.totalSlots) {
-    return jsonResponse(409, { ok: false, error: `All ${checked.event.totalSlots} slots for this event are full.` }, METHODS);
+  if (summary.total >= totalLimitFor(checked.event)) {
+    return jsonResponse(409, { ok: false, error: `All ${totalLimitFor(checked.event)} slots for this event are full.` }, METHODS);
   }
 
   const reference = makeReference();

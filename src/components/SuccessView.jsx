@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { dateRangeLong, fmtTime, money } from '../data/events';
 import { resetForm } from '../store/bookingSlice';
+import { markIntroSeen } from '../store/uiSlice';
 import { IS_STATIC_PREVIEW, PAYMENT_API_URL, UPI_ID, UPI_NAME, WHATSAPP_NUMBER } from '../utils/env';
 import Icon from './Icons';
 
@@ -242,7 +243,7 @@ export default function SuccessView({ event, result }) {
 
       <div className="success__actions">
         <a className="success__btn is-ghost" href={waLink} target="_blank" rel="noopener noreferrer">Open WhatsApp message</a>
-        <Link className="success__btn is-ghost" to="/#workshops">Back to all workshops</Link>
+        <Link className="success__btn is-ghost" to="/" onClick={() => dispatch(markIntroSeen())}>Back to workshops</Link>
         <button type="button" className="success__btn is-ghost" id="bookAgain" onClick={bookAnother}>
           Book another spot
         </button>

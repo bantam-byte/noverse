@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
+import { useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { markIntroSeen } from '../store/uiSlice';
 import Background from '../components/Background';
 
 export default function NotFoundPage() {
+  const dispatch = useDispatch();
   useEffect(() => {
     document.title = 'Page not found | NOVERSE';
   }, []);
@@ -15,7 +18,7 @@ export default function NotFoundPage() {
           <div style={{ fontSize: 42 }}>⛓️</div>
           <h2>Page not found</h2>
           <p>The chain doesn’t lead here. Head back to the workshop board.</p>
-          <Link className="back-link" to="/#workshops">← Browse all workshops</Link>
+          <Link className="back-link" to="/" onClick={() => dispatch(markIntroSeen())}>← Back to workshops</Link>
         </div>
       </main>
     </>
