@@ -20,6 +20,20 @@
 <body class="page-home">
   <div id="root"></div>
   <!-- Netlify Forms detection (SPA). Do not remove. -->
+  <form name="registrations" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+    <input type="hidden" name="form-name" value="registrations" />
+    <input name="bot-field" />
+    <input name="reference" />
+    <input name="name" />
+    <input name="email" />
+    <input name="phone" />
+    <input name="instagram" />
+    <input name="eventId" />
+    <input name="eventTitle" />
+    <input name="sessions" />
+    <input name="tier" />
+    <input name="amount" />
+  </form>
   <form name="payment-proof" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field" hidden>
     <input type="hidden" name="form-name" value="payment-proof" />
     <input name="bot-field" />

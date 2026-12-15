@@ -1,9 +1,21 @@
-import crypto from 'node:crypto';
+/* ─────────────────────────────────────────────────────────────
+   NOVERSE payment confirmation endpoint — Netlify Function
 
-const DEFAULT_SHEET_ID = '1v1NL5teujhx25kKeMEOKDx8nxzalbFrBxSI-U0_YLi0';
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
-const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
+   POST /api/payment-confirm → guard duplicate UTRs and record payment
+                               confirmation in Google Sheets (when configured)
+                               or Netlify Blobs, then send optional WhatsApp.
+   ───────────────────────────────────────────────────────────── */
+
+import { getStore } from '@netlify/blobs';
+import {
+  cleanText,
+  corsHeaders,
+  getEnv,
+  getGoogleAccessToken,
+  hasGoogleConfig,
+  jsonResponse,
+  sheetsRequest
+} from '../lib/sheets.js';
 
 const HEADERS = [
   'Timestamp',
@@ -21,118 +33,33 @@ const HEADERS = [
   'WhatsApp'
 ];
 
-function json(statusCode, body) {
-  return {
-    statusCode,
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': process.env.SITE_ORIGIN || '*',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS'
-    },
-    body: JSON.stringify(body)
-  };
-}
-
-function clean(v) {
-  return String(v == null ? '' : v).trim();
-}
+const METHODS = 'POST, OPTIONS';
+const BLOB_STORE_NAME = 'noverse-payments';
 
 function normalizeUpiRef(v) {
-  return clean(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
-}
-
-function normalisePrivateKey(key) {
-  return String(key || '').replace(/\\n/g, '\n');
-}
-
-function base64url(input) {
-  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
-  return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
-}
-
-async function getAccessToken() {
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const key = normalisePrivateKey(process.env.GOOGLE_PRIVATE_KEY);
-  if (!email || !key) {
-    const err = new Error('Missing Google service account credentials.');
-    err.statusCode = 500;
-    throw err;
-  }
-  const now = Math.floor(Date.now() / 1000);
-  const header = { alg: 'RS256', typ: 'JWT' };
-  const claim = { iss: email, scope: SCOPES, aud: TOKEN_URL, iat: now, exp: now + 3600 };
-  const unsigned = base64url(JSON.stringify(header)) + '.' + base64url(JSON.stringify(claim));
-  const signer = crypto.createSign('RSA-SHA256');
-  signer.update(unsigned);
-  signer.end();
-  const signature = base64url(signer.sign(key));
-  const jwt = unsigned + '.' + signature;
-
-  const res = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: jwt
-    })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_token) {
-    const err = new Error(data.error_description || data.error || 'Could not authenticate with Google Sheets.');
-    err.statusCode = 500;
-    throw err;
-  }
-  return data.access_token;
-}
-
-async function sheetsFetch(token, url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {})
-    }
-  });
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
-  if (!res.ok) {
-    const msg = (data && data.error && data.error.message) || `Google Sheets request failed (${res.status}).`;
-    const err = new Error(msg);
-    err.statusCode = 502;
-    err.detail = data;
-    throw err;
-  }
-  return data;
-}
-
-function sheetId() {
-  return process.env.GOOGLE_SHEET_ID || DEFAULT_SHEET_ID;
+  return cleanText(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 function paymentsTab() {
-  return process.env.GOOGLE_PAYMENTS_SHEET_NAME || 'Payments';
+  return getEnv('GOOGLE_PAYMENTS_SHEET_NAME').trim() || 'Payments';
 }
 
 async function ensurePaymentsSheet(token) {
-  const id = encodeURIComponent(sheetId());
-  const meta = await sheetsFetch(token, `${SHEETS_BASE}/${id}?fields=sheets.properties.title`);
+  const meta = await sheetsRequest('?fields=sheets.properties.title', token);
   const titles = (meta.sheets || []).map((s) => s.properties && s.properties.title).filter(Boolean);
   const wanted = paymentsTab();
   if (!titles.includes(wanted)) {
-    await sheetsFetch(token, `${SHEETS_BASE}/${id}:batchUpdate`, {
+    await sheetsRequest(':batchUpdate', token, {
       method: 'POST',
       body: JSON.stringify({ requests: [{ addSheet: { properties: { title: wanted } } }] })
     });
   }
   const range = encodeURIComponent(`${wanted}!A1:M1`);
-  const head = await sheetsFetch(token, `${SHEETS_BASE}/${id}/values/${range}`);
+  const head = await sheetsRequest(`/values/${range}`, token);
   const row = (head.values && head.values[0]) || [];
-  const missing = HEADERS.some((h, i) => clean(row[i]) !== h);
+  const missing = HEADERS.some((h, i) => cleanText(row[i]) !== h);
   if (missing) {
-    await sheetsFetch(token, `${SHEETS_BASE}/${id}/values/${range}?valueInputOption=RAW`, {
+    await sheetsRequest(`/values/${range}?valueInputOption=RAW`, token, {
       method: 'PUT',
       body: JSON.stringify({ values: [HEADERS] })
     });
@@ -140,55 +67,42 @@ async function ensurePaymentsSheet(token) {
   return wanted;
 }
 
-async function findDuplicateTransaction(token, tabName, txId) {
-  const id = encodeURIComponent(sheetId());
+async function findDuplicateSheetTransaction(token, tabName, txId) {
   const range = encodeURIComponent(`${tabName}!A2:M`);
-  const data = await sheetsFetch(token, `${SHEETS_BASE}/${id}/values/${range}`).catch(() => ({ values: [] }));
+  const data = await sheetsRequest(`/values/${range}`, token).catch(() => ({ values: [] }));
   const rows = data.values || [];
   const needle = normalizeUpiRef(txId);
   for (const row of rows) {
     const existing = normalizeUpiRef(row[2] || '');
-    const status = clean(row[11]).toLowerCase();
+    const status = cleanText(row[11]).toLowerCase();
     if (existing && existing === needle && status !== 'rejected') {
-      return { reference: clean(row[1]), transactionId: clean(row[2]), status: clean(row[11]) || 'Recorded' };
+      return { reference: cleanText(row[1]), transactionId: cleanText(row[2]), status: cleanText(row[11]) || 'Recorded' };
     }
   }
   return null;
 }
 
-async function appendPaymentRow(token, tabName, values) {
-  const id = encodeURIComponent(sheetId());
-  const range = encodeURIComponent(`${tabName}!A:M`);
-  await sheetsFetch(token, `${SHEETS_BASE}/${id}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
-    method: 'POST',
-    body: JSON.stringify({ values: [values] })
-  });
-}
-
 function buildMessage(payload) {
-  const name = clean(payload.name) || 'there';
-  const ref = clean(payload.reference) || '-';
-  const event = clean(payload.eventTitle) || 'NOVERSE workshop';
-  const sessions = clean(payload.sessions) || '-';
-  const amount = clean(payload.amount);
-  const tx = clean(payload.transactionId) || '-';
+  const name = cleanText(payload.name) || 'there';
+  const ref = cleanText(payload.reference) || '-';
+  const event = cleanText(payload.eventTitle) || 'NOVERSE workshop';
+  const sessions = cleanText(payload.sessions) || '-';
+  const amount = cleanText(payload.amount);
+  const tx = cleanText(payload.transactionId) || '-';
   return `Hi ${name}, your NOVERSE payment confirmation was received.\nRef: ${ref}\nEvent: ${event}\nSession(s): ${sessions}\nAmount: Rs ${amount}\nUTR/Txn ID: ${tx}\nWe will verify and confirm your entry pass shortly. - NOVERSE`;
 }
 
 async function sendWhatsApp(phone, message) {
-  const provider = clean(process.env.WHATSAPP_PROVIDER).toLowerCase();
-  // WHATSAPP_TO=admin sends to WHATSAPP_ADMIN_NUMBER (reliable for CallMeBot). WHATSAPP_TO=user sends to registering number.
-  const toMode = clean(process.env.WHATSAPP_TO || 'user').toLowerCase();
-  const admin = clean(process.env.WHATSAPP_ADMIN_NUMBER || process.env.WHATSAPP_NUMBER || '918951191450').replace(/\D/g, '');
-  const user = clean(phone).replace(/\D/g, '');
+  const provider = cleanText(getEnv('WHATSAPP_PROVIDER')).toLowerCase();
+  const toMode = cleanText(getEnv('WHATSAPP_TO') || 'user').toLowerCase();
+  const admin = cleanText(getEnv('WHATSAPP_ADMIN_NUMBER') || getEnv('WHATSAPP_NUMBER') || '918951191450').replace(/\D/g, '');
+  const user = cleanText(phone).replace(/\D/g, '');
   const to = toMode === 'admin' ? admin : user;
   if (!provider) return { sent: false, provider: 'none', reason: 'WHATSAPP_PROVIDER not configured' };
 
   if (provider === 'callmebot') {
-    const apiKey = clean(process.env.CALLMEBOT_APIKEY);
+    const apiKey = cleanText(getEnv('CALLMEBOT_APIKEY'));
     if (!apiKey) return { sent: false, provider, reason: 'CALLMEBOT_APIKEY not configured' };
-    // CallMeBot free API: the target number must have opted in and the apikey belongs to that number.
-    // Use WHATSAPP_TO=admin + WHATSAPP_ADMIN_NUMBER=<opted-in number> for reliable delivery.
     const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(to)}&text=${encodeURIComponent(message)}&apikey=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, { method: 'GET' });
     const text = await res.text().catch(() => '');
@@ -197,13 +111,14 @@ async function sendWhatsApp(phone, message) {
   }
 
   if (provider === 'webhook') {
-    const url = clean(process.env.WHATSAPP_WEBHOOK_URL);
+    const url = cleanText(getEnv('WHATSAPP_WEBHOOK_URL'));
     if (!url) return { sent: false, provider, reason: 'WHATSAPP_WEBHOOK_URL not configured' };
+    const webhookToken = getEnv('WHATSAPP_WEBHOOK_TOKEN');
     const res = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(process.env.WHATSAPP_WEBHOOK_TOKEN ? { Authorization: `Bearer ${process.env.WHATSAPP_WEBHOOK_TOKEN}` } : {})
+        ...(webhookToken ? { Authorization: `Bearer ${webhookToken}` } : {})
       },
       body: JSON.stringify({ to, phone: to, userPhone: user, adminPhone: admin, message, text: message })
     });
@@ -215,78 +130,143 @@ async function sendWhatsApp(phone, message) {
   return { sent: false, provider, reason: 'Unsupported WHATSAPP_PROVIDER' };
 }
 
-export const handler = async (event) => {
-  if (event.httpMethod === 'OPTIONS') return json(200, { ok: true });
-  if (event.httpMethod !== 'POST') return json(405, { ok: false, error: 'Method not allowed.' });
+function validatePayment(payload) {
+  const reference = cleanText(payload.reference);
+  const transactionId = cleanText(payload.transactionId);
+  const name = cleanText(payload.name);
+  const email = cleanText(payload.email);
+  const phone = cleanText(payload.phone).replace(/\D/g, '');
+  const eventId = cleanText(payload.eventId);
+  const eventTitle = cleanText(payload.eventTitle);
+  const sessions = cleanText(payload.sessions);
+  const amount = cleanText(payload.amount);
+  const screenshotName = cleanText(payload.screenshotName);
 
-  let payload;
-  try {
-    payload = JSON.parse(event.body || '{}');
-  } catch {
-    return json(400, { ok: false, error: 'Invalid JSON body.' });
-  }
-
-  const reference = clean(payload.reference);
-  const transactionId = clean(payload.transactionId);
-  const name = clean(payload.name);
-  const email = clean(payload.email);
-  const phone = clean(payload.phone).replace(/\D/g, '');
-  const eventId = clean(payload.eventId);
-  const eventTitle = clean(payload.eventTitle);
-  const sessions = clean(payload.sessions);
-  const amount = clean(payload.amount);
-  const screenshotName = clean(payload.screenshotName);
-
-  if (!reference) return json(400, { ok: false, error: 'Missing booking reference.' });
+  if (!reference) return { error: 'Missing booking reference.' };
   if (!transactionId || normalizeUpiRef(transactionId).length < 6) {
-    return json(400, { ok: false, error: 'Enter a valid UPI transaction / UTR ID.' });
+    return { error: 'Enter a valid UPI transaction / UTR ID.' };
   }
-  if (!phone || phone.length < 10) return json(400, { ok: false, error: 'Missing phone number.' });
-  if (!screenshotName) return json(400, { ok: false, error: 'Payment screenshot is required.' });
+  if (!phone || phone.length < 10) return { error: 'Missing phone number.' };
+  if (!screenshotName) return { error: 'Payment screenshot is required.' };
+
+  return {
+    reference,
+    transactionId,
+    name,
+    email,
+    phone,
+    eventId,
+    eventTitle,
+    sessions,
+    amount,
+    screenshotName
+  };
+}
+
+function duplicateError(reference) {
+  return {
+    ok: false,
+    duplicate: true,
+    error: `This transaction ID has already been used (ref ${reference}). If this is a mistake, contact NOVERSE on WhatsApp.`
+  };
+}
+
+async function confirmWithSheets(data) {
+  const token = await getGoogleAccessToken();
+  const tabName = await ensurePaymentsSheet(token);
+
+  const dup = await findDuplicateSheetTransaction(token, tabName, data.transactionId);
+  if (dup) return jsonResponse(409, duplicateError(dup.reference), METHODS);
+
+  const wa = await sendWhatsApp(data.phone, buildMessage(data));
+  const row = [
+    new Date().toISOString(),
+    data.reference,
+    data.transactionId,
+    data.name,
+    data.email,
+    data.phone,
+    data.eventId,
+    data.eventTitle,
+    data.sessions,
+    data.amount,
+    data.screenshotName,
+    'Payment submitted',
+    wa.sent ? `Sent (${wa.provider})` : `Not sent: ${wa.reason || 'unknown'}`
+  ];
+
+  const range = encodeURIComponent(`${tabName}!A:M`);
+  await sheetsRequest(`/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, token, {
+    method: 'POST',
+    body: JSON.stringify({ values: [row] })
+  });
+
+  return jsonResponse(200, {
+    ok: true,
+    reference: data.reference,
+    transactionId: data.transactionId,
+    whatsapp: wa,
+    storage: 'google-sheets'
+  }, METHODS);
+}
+
+async function confirmWithBlobs(data) {
+  const store = getStore({ name: BLOB_STORE_NAME, consistency: 'strong' });
+  const txKey = `tx/${normalizeUpiRef(data.transactionId)}`;
+
+  const existing = await store.get(txKey, { type: 'json' });
+  if (existing && cleanText(existing.status).toLowerCase() !== 'rejected') {
+    return jsonResponse(409, duplicateError(existing.reference || 'recorded'), METHODS);
+  }
+
+  const wa = await sendWhatsApp(data.phone, buildMessage(data));
+  const record = {
+    timestamp: new Date().toISOString(),
+    ...data,
+    status: 'Payment submitted',
+    whatsapp: wa
+  };
+
+  // Atomic create when unused; overwrite only when a previous attempt was explicitly rejected.
+  const writeOpts = existing ? undefined : { onlyIfNew: true };
+  const { modified } = await store.setJSON(txKey, record, writeOpts);
+  if (!modified && !existing) {
+    const winner = await store.get(txKey, { type: 'json' });
+    return jsonResponse(409, duplicateError(winner?.reference || 'recorded'), METHODS);
+  }
+
+  return jsonResponse(200, {
+    ok: true,
+    reference: data.reference,
+    transactionId: data.transactionId,
+    whatsapp: wa,
+    storage: 'netlify-blobs'
+  }, METHODS);
+}
+
+export default async (req) => {
+  const method = req.method.toUpperCase();
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(METHODS) });
+  if (method !== 'POST') return jsonResponse(405, { ok: false, error: 'Method not allowed.' }, METHODS);
+
+  const payload = await req.json().catch(() => null);
+  if (!payload || typeof payload !== 'object') {
+    return jsonResponse(400, { ok: false, error: 'Invalid JSON body.' }, METHODS);
+  }
+
+  const data = validatePayment(payload);
+  if (data.error) return jsonResponse(400, { ok: false, error: data.error }, METHODS);
 
   try {
-    const token = await getAccessToken();
-    const tabName = await ensurePaymentsSheet(token);
-
-    const dup = await findDuplicateTransaction(token, tabName, transactionId);
-    if (dup) {
-      return json(409, {
-        ok: false,
-        duplicate: true,
-        error: `This transaction ID has already been used (ref ${dup.reference}). If this is a mistake, contact NOVERSE on WhatsApp.`
-      });
+    if (hasGoogleConfig()) {
+      return await confirmWithSheets(data);
     }
-
-    const wa = await sendWhatsApp(phone, buildMessage({ name, reference, eventTitle, sessions, amount, transactionId }));
-
-    const row = [
-      new Date().toISOString(),
-      reference,
-      transactionId,
-      name,
-      email,
-      phone,
-      eventId,
-      eventTitle,
-      sessions,
-      amount,
-      screenshotName,
-      'Payment submitted',
-      wa.sent ? `Sent (${wa.provider})` : `Not sent: ${wa.reason || 'unknown'}`
-    ];
-    await appendPaymentRow(token, tabName, row);
-
-    return json(200, {
-      ok: true,
-      reference,
-      transactionId,
-      whatsapp: wa
-    });
+    return await confirmWithBlobs(data);
   } catch (err) {
     console.error('payment-confirm error:', err && err.message);
-    return json(err.statusCode || 500, {
+    return jsonResponse(err.statusCode || 500, {
       ok: false,
       error: err.message || 'Could not confirm payment right now. Please try again or contact NOVERSE on WhatsApp.'
-    });
+    }, METHODS);
   }
 };

@@ -92,6 +92,36 @@ export const submitRegistration = createAsyncThunk(
         dispatch(updateEnrollment({ eventId: event.id, enrolled: Number(data.enrolled) }));
       }
 
+      /* Also record the booking in Netlify Forms so registrations are visible
+         and exportable from the Netlify dashboard alongside payment proofs. */
+      try {
+        const sessionLabels = event.sessions
+          .filter((s) => submitted.sessions.includes(s.id))
+          .map((s) => s.name)
+          .join(' + ');
+        const formBody = new URLSearchParams({
+          'form-name': 'registrations',
+          'bot-field': '',
+          reference: String(data.reference || ''),
+          name: payload.name,
+          email: payload.email,
+          phone: payload.phone,
+          instagram: payload.instagram,
+          eventId: String(event.id),
+          eventTitle: event.title,
+          sessions: sessionLabels,
+          tier: String(data.label || ''),
+          amount: String(data.amount != null ? data.amount : '')
+        }).toString();
+        await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formBody
+        });
+      } catch {
+        /* Non-blocking: booking is already saved in the server store. */
+      }
+
       return { ...data, localDemo: false, submitted };
     } catch (err) {
       return rejectWithValue(err && err.message ? err.message : 'We could not save your registration right now.');
