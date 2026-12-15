@@ -1,7 +1,7 @@
 # NOVERSE JAM
 
-Static site + Netlify Function for the NOVERSE JAM workshop registrations.
-Plain HTML, CSS and vanilla JS — no front-end build step.
+React + Redux Toolkit front end for the NOVERSE JAM workshop registrations, with a
+zero-dependency Netlify Function writing every booking to Google Sheets.
 
 - **Event:** NOVERSE JAM, Dance Bangalore, 9–10 January 2027
 - **Workshops:** Rajaram — Song 01 “Use Your Body”, Song 02 “Twist”
@@ -9,61 +9,93 @@ Plain HTML, CSS and vanilla JS — no front-end build step.
 - **Fees:** 1 workshop ₹799 / ₹999 · 2 workshops ₹1,499 / ₹1,799
 - **Registrations:** saved to your Google Sheet and visible there as rows.
 
-## Preview locally
+## Stack
+
+- **React 18** + **Vite 5**
+- **Redux Toolkit** + **React Redux** (`events`, `booking`, `ui` slices)
+- **React Router 6** (`/`, `/workshop/:id`, legacy `/workshop.html?id=…`)
+- **Netlify Functions** + **Google Sheets API** (service account, no npm packages in the function)
+- Plain CSS design system carried over from the original build (`src/styles/style.css`)
+
+## Run locally
+
+Requires Node.js 18+ (Node 20+ recommended).
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File _build/serve.ps1
-# http://localhost:4173
+npm install
+npm run dev        # http://127.0.0.1:5173
 ```
 
-The local static server does **not** run Netlify Functions. On localhost the booking
-flow uses a clearly-labelled preview success state and does **not** write to Google
-Sheets. Live submissions work only on Netlify with the environment variables below.
+Production build preview:
+
+```powershell
+npm run build
+npm run preview    # http://127.0.0.1:4173
+```
+
+`npm run dev` / `npm run preview` serve the static bundle **without** Netlify
+Functions. On ports `5173` / `4173` the booking flow shows a clearly-labelled
+“Local preview only” success state and does **not** write to Google Sheets. Start
+`netlify dev` (or deploy) to exercise the real function.
 
 ## Flow
 
 1. **Loading screen** — NOVERSE mark + “No Boundaries, No Limits”. It transitions
-   automatically to the workshop grid after ~2.4s.
-2. **Workshop grid** (`index.html#workshops`) — two-column poster grid from `js/data.js`.
-3. **Detail / registration** (`workshop.html?id=130`) — poster hero, workshop picker,
-   live Early Bird / Registration fee board, terms, then a saved registration pass.
+   automatically to the workshop grid after ~2.4s (900ms with reduced motion).
+   The mark is not a button. Returning to `/#workshops` skips the intro.
+2. **Workshop grid** — two-column poster grid; tier/price labels update from the
+   live Google Sheets count when the function is available.
+3. **Detail / registration** — poster hero, workshop picker, Early Bird /
+   Registration fee board, terms, then a saved registration pass.
 4. **Google Sheet** — each successful registration appends one row.
+
+## Redux state
+
+| Slice | Responsibility |
+| --- | --- |
+| `events` | Event catalogue, live enrolled counts / tier refresh (`fetchLiveCounts`) |
+| `booking` | Selected sessions, form fields, validation, submission (`submitRegistration`), success result |
+| `ui` | Whether the loading intro has already played this session |
+
+The browser never sends a price. `netlify/functions/register.js` recalculates the
+active tier and amount from Google Sheets before appending a row.
 
 ## Deploy to Netlify
 
 The site is ready to deploy, but it has not been published from this machine because
-no Netlify account/token was supplied.
+no Netlify account/token was supplied. `netlify.toml` is configured for:
+
+- build command `npm run build`
+- publish directory `dist`
+- functions directory `netlify/functions`
+- `/api/register` → `/.netlify/functions/register`
+- SPA fallback to `index.html`
 
 ### Option A — Netlify CLI
 
-1. Install Node.js, then:
-   ```powershell
-   npm install -g netlify-cli
-   netlify login
-   ```
-2. From this folder:
-   ```powershell
-   netlify init
-   netlify deploy --prod
-   ```
-3. Add the environment variables in **Site configuration → Environment variables**,
-   then redeploy:
-   ```text
-   GOOGLE_SERVICE_ACCOUNT_EMAIL
-   GOOGLE_PRIVATE_KEY
-   GOOGLE_SHEET_ID=1v1NL5teujhx25kKeMEOKDx8nxzalbFrBxSI-U0_YLi0
-   GOOGLE_SHEET_NAME=Sheet1
-   SITE_ORIGIN=https://your-site-name.netlify.app
-   ```
+```powershell
+npm install -g netlify-cli
+netlify login
+netlify init
+netlify deploy --prod
+```
+
+Then add the environment variables in **Site configuration → Environment variables**
+and redeploy:
+
+```text
+GOOGLE_SERVICE_ACCOUNT_EMAIL
+GOOGLE_PRIVATE_KEY
+GOOGLE_SHEET_ID=1v1NL5teujhx25kKeMEOKDx8nxzalbFrBxSI-U0_YLi0
+GOOGLE_SHEET_NAME=Sheet1
+SITE_ORIGIN=https://your-site-name.netlify.app
+```
 
 ### Option B — Git + Netlify dashboard
 
-Push this folder to GitHub/GitLab, then **Add new site → Import an existing project**.
-Netlify reads `netlify.toml`, publishes the site and deploys
+Push the folder to GitHub/GitLab, then **Add new site → Import an existing project**.
+Netlify reads `netlify.toml`, builds the React app and deploys
 `netlify/functions/register.js` as a function. Add the same environment variables.
-
-`/api/register` is redirected to the function by `netlify.toml`, so the browser only
-talks to the site’s own origin.
 
 ## Connect Google Sheets
 
@@ -99,29 +131,38 @@ counting toward the 90-slot / Early Bird totals.
 ## Structure
 
 ```text
-index.html                     loading screen + workshop grid
-workshop.html                  detail + registration shell
-css/style.css                  design system, chain backdrop, fee board, form
-js/data.js                     events, sessions, prices, formatting, poster markup
-js/main.js                     grid render + automatic loading-screen transition
-js/workshop.js                 detail render, fee calculator, validation, submit
+index.html                     Vite entry shell
+vite.config.js                 Vite + React plugin, dev/preview ports
+package.json                   React / Redux / Router / Vite dependencies
+src/main.jsx                   React root + Redux Provider + BrowserRouter
+src/App.jsx                    routes + page body class management
+src/pages/HomePage.jsx         loading screen → workshop grid
+src/pages/WorkshopPage.jsx     detail page, live availability, more sessions
+src/pages/NotFoundPage.jsx     fallback route
+src/components/BookingForm.jsx form, fee board, validation, submit button
+src/components/SuccessView.jsx registration pass / success state
+src/components/EventCard.jsx   grid card
+src/components/Poster.jsx      real poster or generated placeholder poster
+src/components/RegistrationPass.jsx deterministic pass SVG
+src/store/eventsSlice.js       catalogue + live counts thunk
+src/store/bookingSlice.js      booking form state + submission thunk
+src/store/uiSlice.js           intro-seen flag
+src/data/events.js             events, sessions, prices, formatting helpers
+src/utils/booking.js           validation, quote, pass matrix, reference
+src/styles/style.css           design system, chain backdrop, fee board, form
+public/assets/                 logo, chain backdrop, posters
 netlify/functions/register.js  Google Sheets API function (zero npm dependencies)
-netlify.toml                   publish/functions config + /api/register redirect
-assets/logo.png                supplied NOVERSE mark
-assets/bg-chains.jpg           supplied chain backdrop
-assets/posters/rajaram.jpg     supplied Rajaram / NOVERSE JAM poster
-assets/posters/art1–6.jpg      placeholder poster crops for the other sample events
-_build/                        local image tooling + source images (not linked by the site)
+netlify.toml                   build/functions config + redirects + headers
 ```
 
 ## Editing events
 
-Everything on the public site lives in `NOVERSE_EVENTS` inside `js/data.js`.
-The server uses its own price/session catalogue in
-`netlify/functions/register.js` — update both when an event, session or price changes.
-The server never trusts prices sent by the browser.
+Public event content lives in `EVENTS` inside `src/data/events.js`. The server uses
+its own price/session catalogue in `netlify/functions/register.js` — update both
+when an event, session or price changes. The server never trusts prices sent by the
+browser.
 
-Pricing logic is centralised in `js/data.js`:
+Pricing logic is centralised in `src/data/events.js`:
 
 - `enrolled < earlyBirdSlots` → Early Bird
 - otherwise → Registration

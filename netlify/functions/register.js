@@ -13,7 +13,7 @@
      SITE_ORIGIN         (defaults to *)
    ───────────────────────────────────────────────────────────── */
 
-const crypto = require('crypto');
+import crypto from 'node:crypto';
 
 const DEFAULT_SHEET_ID = '1v1NL5teujhx25kKeMEOKDx8nxzalbFrBxSI-U0_YLi0';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -36,7 +36,7 @@ const HEADERS = [
 ];
 
 /* Server-side mirror of the public event catalogue. Prices are never taken
-   from the browser. Keep this in sync with js/data.js when events change. */
+   from the browser. Keep this in sync with src/data/events.js when events change. */
 const EVENTS = {
   130: {
     title: 'Rajaram — NOVERSE Jam',
@@ -335,7 +335,7 @@ function availability(eventId, enrolled) {
   };
 }
 
-exports.handler = async function (event) {
+export const handler = async function (event) {
   const method = (event.httpMethod || 'GET').toUpperCase();
 
   if (method === 'OPTIONS') {

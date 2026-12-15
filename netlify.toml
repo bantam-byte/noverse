@@ -1,16 +1,32 @@
 [build]
-  publish = "."
+  command = "npm run build"
+  publish = "dist"
   functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [functions]
   node_bundler = "esbuild"
 
-# Friendly same-origin endpoint used by js/workshop.js
+# Same-origin API used by the React app (js fetch('/api/register'))
 [[redirects]]
   from = "/api/register"
   to = "/.netlify/functions/register"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/api/payment-confirm"
+  to = "/.netlify/functions/payment-confirm"
+  status = 200
+  force = true
+
+# SPA fallback — React Router handles /workshop/:id, legacy /workshop.html?id=…
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
 
 [[headers]]
   for = "/*"
