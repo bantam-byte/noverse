@@ -232,8 +232,8 @@ export const EVENTS = [
       double: { early: 1499, regular: 1799 }
     },
     sessions: [
-      { id: 's1', name: 'Song 01 — Use Your Body', day: '2027-01-09', start: '18:00', end: '21:00', badge: 'Day One' },
-      { id: 's2', name: 'Song 02 — Twist', day: '2027-01-10', start: '18:00', end: '21:00', badge: 'Day Two' }
+      { id: 's1', name: 'Song 01 — Use Your Body', day: '2027-01-09', start: '18:00', end: '20:00', badge: 'Day One' },
+      { id: 's2', name: 'Song 02 — Twist', day: '2027-01-10', start: '18:00', end: '20:00', badge: 'Day Two' }
     ]
   }
 ];
