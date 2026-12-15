@@ -34,6 +34,10 @@ export function normalizePrivateKey(raw) {
   return key.replace(/\\n/g, '\n');
 }
 
+export function hasNetlifyDatabase() {
+  return Boolean(getEnv('NETLIFY_DB_URL').trim());
+}
+
 export function hasGoogleConfig() {
   return Boolean(getEnv('GOOGLE_SERVICE_ACCOUNT_EMAIL').trim() && normalizePrivateKey(getEnv('GOOGLE_PRIVATE_KEY')));
 }

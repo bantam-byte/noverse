@@ -40,7 +40,7 @@ export const submitRegistration = createAsyncThunk(
       sessions: [...booking.sessions],
       eventId: event.id
     };
-    const quote = pricingFor(event, submitted.sessions.length);
+    const quote = pricingFor(event, submitted.sessions);
 
     const payload = {
       eventId: event.id,
@@ -89,7 +89,11 @@ export const submitRegistration = createAsyncThunk(
       }
 
       if (Number.isFinite(Number(data.enrolled))) {
-        dispatch(updateEnrollment({ eventId: event.id, enrolled: Number(data.enrolled) }));
+        dispatch(updateEnrollment({
+          eventId: event.id,
+          enrolled: Number(data.enrolled),
+          optionCounts: data.optionCounts
+        }));
       }
 
       /* Also record the booking in Netlify Forms so registrations are visible

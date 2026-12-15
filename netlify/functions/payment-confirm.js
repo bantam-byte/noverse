@@ -2,10 +2,11 @@
    NOVERSE payment confirmation endpoint — Netlify Function
 
    POST /api/payment-confirm → guard duplicate UTRs and record payment
-                               confirmation in Google Sheets (when configured)
-                               or Netlify Blobs, then send optional WhatsApp.
+                               confirmation in Netlify Database (or Google
+                               Sheets / Netlify Blobs), plus optional WhatsApp.
    ───────────────────────────────────────────────────────────── */
 
+import { getDatabase } from '@netlify/database';
 import { getStore } from '@netlify/blobs';
 import {
   cleanText,
@@ -13,6 +14,7 @@ import {
   getEnv,
   getGoogleAccessToken,
   hasGoogleConfig,
+  hasNetlifyDatabase,
   jsonResponse,
   sheetsRequest
 } from '../lib/sheets.js';
@@ -140,14 +142,12 @@ function validatePayment(payload) {
   const eventTitle = cleanText(payload.eventTitle);
   const sessions = cleanText(payload.sessions);
   const amount = cleanText(payload.amount);
-  const screenshotName = cleanText(payload.screenshotName);
 
   if (!reference) return { error: 'Missing booking reference.' };
   if (!transactionId || normalizeUpiRef(transactionId).length < 6) {
     return { error: 'Enter a valid UPI transaction / UTR ID.' };
   }
   if (!phone || phone.length < 10) return { error: 'Missing phone number.' };
-  if (!screenshotName) return { error: 'Payment screenshot is required.' };
 
   return {
     reference,
@@ -158,8 +158,7 @@ function validatePayment(payload) {
     eventId,
     eventTitle,
     sessions,
-    amount,
-    screenshotName
+    amount
   };
 }
 
@@ -169,6 +168,62 @@ function duplicateError(reference) {
     duplicate: true,
     error: `This transaction ID has already been used (ref ${reference}). If this is a mistake, contact NOVERSE on WhatsApp.`
   };
+}
+
+async function confirmWithDatabase(data) {
+  const db = getDatabase();
+  const txNorm = normalizeUpiRef(data.transactionId);
+
+  const existing = await db.sql`
+    SELECT reference
+    FROM payments
+    WHERE transaction_id_norm = ${txNorm} AND LOWER(status) <> 'rejected'
+    LIMIT 1
+  `;
+  if (existing.length > 0) {
+    return jsonResponse(409, duplicateError(existing[0].reference), METHODS);
+  }
+
+  const wa = await sendWhatsApp(data.phone, buildMessage(data));
+  const waStatus = wa.sent ? `Sent (${wa.provider})` : `Not sent: ${wa.reason || 'unknown'}`;
+
+  try {
+    await db.sql`
+      INSERT INTO payments (
+        reference, transaction_id, transaction_id_norm,
+        name, email, phone, event_id, event_title, sessions, amount, status, whatsapp_status
+      ) VALUES (
+        ${data.reference}, ${data.transactionId}, ${txNorm},
+        ${data.name}, ${data.email}, ${data.phone}, ${data.eventId}, ${data.eventTitle},
+        ${data.sessions}, ${Number(data.amount) || 0}, ${'Payment submitted'}, ${waStatus}
+      )
+    `;
+  } catch (err) {
+    if (err && err.code === '23505') {
+      const winner = await db.sql`
+        SELECT reference
+        FROM payments
+        WHERE transaction_id_norm = ${txNorm} AND LOWER(status) <> 'rejected'
+        LIMIT 1
+      `;
+      return jsonResponse(409, duplicateError(winner[0]?.reference || 'recorded'), METHODS);
+    }
+    throw err;
+  }
+
+  await db.sql`
+    UPDATE registrations
+    SET payment_status = 'Payment submitted'
+    WHERE reference = ${data.reference} AND LOWER(payment_status) = 'pending'
+  `;
+
+  return jsonResponse(200, {
+    ok: true,
+    reference: data.reference,
+    transactionId: data.transactionId,
+    whatsapp: wa,
+    storage: 'netlify-db'
+  }, METHODS);
 }
 
 async function confirmWithSheets(data) {
@@ -190,7 +245,7 @@ async function confirmWithSheets(data) {
     data.eventTitle,
     data.sessions,
     data.amount,
-    data.screenshotName,
+    '',
     'Payment submitted',
     wa.sent ? `Sent (${wa.provider})` : `Not sent: ${wa.reason || 'unknown'}`
   ];
@@ -227,7 +282,6 @@ async function confirmWithBlobs(data) {
     whatsapp: wa
   };
 
-  // Atomic create when unused; overwrite only when a previous attempt was explicitly rejected.
   const writeOpts = existing ? undefined : { onlyIfNew: true };
   const { modified } = await store.setJSON(txKey, record, writeOpts);
   if (!modified && !existing) {
@@ -258,6 +312,9 @@ export default async (req) => {
   if (data.error) return jsonResponse(400, { ok: false, error: data.error }, METHODS);
 
   try {
+    if (hasNetlifyDatabase()) {
+      return await confirmWithDatabase(data);
+    }
     if (hasGoogleConfig()) {
       return await confirmWithSheets(data);
     }

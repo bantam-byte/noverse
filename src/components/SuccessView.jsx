@@ -6,12 +6,6 @@ import { resetForm } from '../store/bookingSlice';
 import { IS_STATIC_PREVIEW, PAYMENT_API_URL, UPI_ID, UPI_NAME, WHATSAPP_NUMBER } from '../utils/env';
 import Icon from './Icons';
 
-function encodeForm(data) {
-  const fd = new FormData();
-  Object.keys(data).forEach((k) => fd.append(k, data[k] ?? ''));
-  return fd;
-}
-
 function buildWhatsAppMessage({ name, reference, eventTitle, sessions, amount, transactionId }) {
   return [
     `Hi NOVERSE, I have completed payment for my workshop booking.`,
@@ -20,8 +14,7 @@ function buildWhatsAppMessage({ name, reference, eventTitle, sessions, amount, t
     `Event: ${eventTitle}`,
     `Session(s): ${sessions}`,
     `Amount: ${money(amount)}`,
-    `UPI/UTR ID: ${transactionId || '(pending)'}`,
-    `I have attached the payment screenshot.`
+    `UPI/UTR ID: ${transactionId || '(pending)'}`
   ].join('\n');
 }
 
@@ -38,7 +31,6 @@ export default function SuccessView({ event, result }) {
   const sessionNames = sessions.map((s) => s.name).join(' + ');
 
   const [transactionId, setTransactionId] = useState('');
-  const [screenshot, setScreenshot] = useState(null);
   const [payStatus, setPayStatus] = useState('idle'); // idle | submitting | done | error
   const [payError, setPayError] = useState('');
   const [payResult, setPayResult] = useState(null);
@@ -49,7 +41,7 @@ export default function SuccessView({ event, result }) {
   }, []);
 
   const timeLine = sessions.length
-    ? fmtTime(sessions[0].start) + ' ? ' + fmtTime(sessions[sessions.length - 1].end)
+    ? fmtTime(sessions[0].start) + ' – ' + fmtTime(sessions[sessions.length - 1].end)
     : '';
 
   const waMessage = useMemo(() => buildWhatsAppMessage({
@@ -84,28 +76,13 @@ export default function SuccessView({ event, result }) {
     e.preventDefault();
     setPayError('');
     const tx = transactionId.trim();
-    if (tx.length < 6) {
+    if (tx.replace(/[^a-zA-Z0-9]/g, '').length < 6) {
       setPayError('Enter the UPI transaction / UTR ID from your payment app.');
-      return;
-    }
-    if (!screenshot) {
-      setPayError('Upload the payment screenshot before submitting.');
-      return;
-    }
-    const okType = /image\/(png|jpe?g|webp|heic|heif)|application\/pdf/i.test(screenshot.type) || /\.(png|jpe?g|webp|heic|heif|pdf)$/i.test(screenshot.name);
-    if (!okType) {
-      setPayError('Screenshot must be an image or PDF.');
-      return;
-    }
-    if (screenshot.size > 8 * 1024 * 1024) {
-      setPayError('Screenshot must be 8 MB or smaller.');
       return;
     }
 
     setPayStatus('submitting');
     try {
-      // 1) Server-side duplicate transaction ID check + record + WhatsApp.
-      //    This runs BEFORE saving the screenshot so duplicate UTRs don't get through.
       let confirm = { ok: true, whatsapp: { sent: false, reason: 'Local preview' }, localDemo: IS_STATIC_PREVIEW };
       if (!IS_STATIC_PREVIEW) {
         const res = await fetch(PAYMENT_API_URL, {
@@ -120,8 +97,7 @@ export default function SuccessView({ event, result }) {
             eventId: event.id,
             eventTitle: event.title,
             sessions: sessionNames,
-            amount: total,
-            screenshotName: screenshot.name
+            amount: total
           })
         });
         const data = await res.json().catch(() => null);
@@ -129,8 +105,31 @@ export default function SuccessView({ event, result }) {
           throw new Error((data && data.error) || 'Could not confirm payment. Please try again.');
         }
         confirm = data;
+
+        /* Also mirror payment confirmation to Netlify Forms for easy dashboard viewing. */
+        try {
+          const formBody = new URLSearchParams({
+            'form-name': 'payment-proof',
+            'bot-field': '',
+            reference: result.reference,
+            name: submitted.fields.name.trim(),
+            email: submitted.fields.email.trim(),
+            phone,
+            eventId: String(event.id),
+            eventTitle: event.title,
+            sessions: sessionNames,
+            amount: String(total),
+            transactionId: tx
+          }).toString();
+          await fetch('/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: formBody
+          });
+        } catch {
+          /* Non-blocking: already recorded in Netlify Database. */
+        }
       } else {
-        // Local preview duplicate guard (session-only) so the UX can be tested.
         const key = 'noverse_paid_txids';
         const seen = JSON.parse(localStorage.getItem(key) || '[]');
         const norm = tx.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -139,28 +138,6 @@ export default function SuccessView({ event, result }) {
         }
         seen.push(norm);
         localStorage.setItem(key, JSON.stringify(seen));
-      }
-
-      // 2) Save screenshot + details to Netlify Forms (file upload).
-      if (!IS_STATIC_PREVIEW) {
-        const formBody = encodeForm({
-          'form-name': 'payment-proof',
-          reference: result.reference,
-          name: submitted.fields.name.trim(),
-          email: submitted.fields.email.trim(),
-          phone,
-          eventId: String(event.id),
-          eventTitle: event.title,
-          sessions: sessionNames,
-          amount: String(total),
-          transactionId: tx,
-          screenshot
-        });
-        const formRes = await fetch('/', { method: 'POST', body: formBody });
-        if (!formRes.ok) {
-          // Payment was already recorded/checked; warn but don't block confirmation.
-          confirm = { ...confirm, formWarning: 'Payment was recorded, but screenshot upload failed. Please send the screenshot on WhatsApp.' };
-        }
       }
 
       setPayResult(confirm);
@@ -176,9 +153,9 @@ export default function SuccessView({ event, result }) {
       <div className="success__icon"><Icon name="check" /></div>
       <h3>Spot reserved, {firstName}.</h3>
       {localDemo ? (
-        <p><strong>Local preview only:</strong> this registration was not sent to Google Sheets. Once the Netlify function is connected, it will be stored automatically.</p>
+        <p><strong>Local preview only:</strong> this registration was not sent to the database. On Netlify, it is stored automatically.</p>
       ) : (
-        <p>Your spot is reserved. Complete payment using the QR below, then upload the screenshot and transaction ID to confirm.</p>
+        <p>Your spot is reserved. Complete payment using the QR below, then enter your UPI transaction / UTR ID to confirm.</p>
       )}
 
       <div className="success__ref">Reference {result.reference}</div>
@@ -191,7 +168,7 @@ export default function SuccessView({ event, result }) {
         <TicketRow label="Venue" value={event.venue} />
         <TicketRow label="Tier" value={tierLabel} />
         <TicketRow label="Amount" value={money(total)} />
-        <TicketRow label="Payment" value={payStatus === 'done' ? 'Screenshot submitted' : (localDemo ? 'Not collected (preview)' : 'Pending confirmation')} />
+        <TicketRow label="Payment" value={payStatus === 'done' ? 'UPI ID submitted' : (localDemo ? 'Not collected (preview)' : 'Pending confirmation')} />
       </div>
 
       <div className="payment-box">
@@ -199,7 +176,7 @@ export default function SuccessView({ event, result }) {
           <span className="payment-box__eyebrow">Step 2</span>
           <h4 className="payment-box__title">Pay &amp; confirm</h4>
         </div>
-        <p className="payment-box__lead">Scan the QR with any UPI app, pay <strong>{money(total)}</strong>, then submit the screenshot and UTR/transaction ID.</p>
+        <p className="payment-box__lead">Scan the QR with any UPI app, pay <strong>{money(total)}</strong>, then enter your UPI transaction / UTR ID.</p>
 
         <div className="payment-qr">
           <img src="/assets/payment-qr.png" alt={`UPI QR code for ${UPI_NAME} (${UPI_ID})`} className="payment-qr__img" />
@@ -220,7 +197,7 @@ export default function SuccessView({ event, result }) {
           <div className="payment-done" role="status">
             <div className="payment-done__title">Payment details submitted.</div>
             <p className="payment-done__text">
-              We received your screenshot and transaction ID <strong>{transactionId.trim()}</strong>.
+              We recorded your UPI transaction ID <strong>{transactionId.trim()}</strong>.
               {payResult && payResult.whatsapp && payResult.whatsapp.sent
                 ? ' A WhatsApp confirmation was sent to your number.'
                 : ' Tap below to send the confirmation on WhatsApp (recommended).'}
@@ -245,27 +222,16 @@ export default function SuccessView({ event, result }) {
                 minLength={6}
                 maxLength={64}
               />
-            </label>
-
-            <label className="payment-field">
-              <span className="payment-field__label">Payment screenshot</span>
-              <input
-                className="form-control payment-file"
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => setScreenshot(e.target.files && e.target.files[0] ? e.target.files[0] : null)}
-                required
-              />
-              <span className="payment-field__hint">PNG/JPG/PDF, up to 8 MB. Same transaction ID cannot be used twice.</span>
+              <span className="payment-field__hint">Same transaction ID cannot be used twice.</span>
             </label>
 
             {payError ? <div className="form-status is-visible is-error" role="alert">{payError}</div> : null}
 
             <button className="pay-btn payment-submit" type="submit" disabled={payStatus === 'submitting'}>
-              {payStatus === 'submitting' ? 'Submitting payment proof?' : 'Submit payment proof'}
+              {payStatus === 'submitting' ? 'Confirming payment…' : 'Confirm Payment'}
             </button>
 
-            <p className="pay-note">Screenshot is saved to Netlify Forms. Transaction ID is checked for duplicates before confirmation.</p>
+            <p className="pay-note">Transaction ID is checked for duplicates before confirmation.</p>
           </form>
         )}
       </div>

@@ -88,9 +88,8 @@ export function dateRangeLong(ev) {
 }
 
 /* ── Slot + price model ────────────────────────────────────────
-   Every event has 90 slots.
-   Slots 1–20  = Early Bird
-   Slots 21–90 = Registration
+   Every event has 90 total slots.
+   Each booking option (Song 1, Song 2, Both) has its own 20 Early Bird slots.
    ───────────────────────────────────────────────────────────── */
 
 export function earlyBirdSlots(ev) {
@@ -101,7 +100,61 @@ export function totalSlots(ev) {
   return ev.totalSlots || TOTAL_SLOTS;
 }
 
+export function hasDouble(ev) {
+  return !!(ev.pricing && ev.pricing.double);
+}
+
+export function optionKeysFor(ev) {
+  const keys = (ev.sessions || []).map((s) => s.id);
+  if (hasDouble(ev)) keys.push('both');
+  return keys;
+}
+
+export function optionKeyFor(ev, sessions) {
+  if (!Array.isArray(sessions) || sessions.length === 0) return null;
+  if (sessions.length >= 2 && hasDouble(ev)) return 'both';
+  return String(sessions[0]);
+}
+
+export function optionEnrolled(ev, optionKey) {
+  if (ev && ev.optionCounts && Object.prototype.hasOwnProperty.call(ev.optionCounts, optionKey)) {
+    return Math.max(0, Number(ev.optionCounts[optionKey] || 0));
+  }
+  return Math.max(0, Number(ev && ev.enrolled ? ev.enrolled : 0));
+}
+
+export function tierForOption(ev, optionKey) {
+  const enrolled = optionEnrolled(ev, optionKey);
+  const early = earlyBirdSlots(ev);
+  if (enrolled < early) {
+    const left = early - enrolled;
+    return {
+      key: 'early',
+      label: 'Early Bird',
+      enrolled,
+      earlyLeft: left,
+      note: left + ' of ' + early + ' Early Bird left'
+    };
+  }
+  return {
+    key: 'regular',
+    label: 'Registration',
+    enrolled,
+    earlyLeft: 0,
+    note: 'After ' + early + ' Early Bird slots'
+  };
+}
+
 export function tierFor(ev) {
+  if (ev && ev.optionCounts) {
+    const early = earlyBirdSlots(ev);
+    const anyEarly = optionKeysFor(ev).some((key) => optionEnrolled(ev, key) < early);
+    if (anyEarly) {
+      return { key: 'early', label: 'Early Bird', note: 'First ' + early + ' slots per option' };
+    }
+    return { key: 'regular', label: 'Registration', note: 'After ' + early + ' Early Bird slots' };
+  }
+
   const enrolled = Number(ev.enrolled || 0);
   const early = earlyBirdSlots(ev);
   if (enrolled < early) {
@@ -110,17 +163,16 @@ export function tierFor(ev) {
   return { key: 'regular', label: 'Registration', note: 'Slots ' + (early + 1) + '–' + totalSlots(ev) };
 }
 
-export function hasDouble(ev) {
-  return !!(ev.pricing && ev.pricing.double);
-}
-
-export function pricingFor(ev, count) {
-  const tier = tierFor(ev);
+export function pricingFor(ev, sessionsOrCount) {
+  const optKey = Array.isArray(sessionsOrCount) ? optionKeyFor(ev, sessionsOrCount) : null;
+  const count = Array.isArray(sessionsOrCount) ? sessionsOrCount.length : Number(sessionsOrCount || 0);
+  const tier = optKey ? tierForOption(ev, optKey) : tierFor(ev);
   const useDouble = count >= 2 && hasDouble(ev);
   const group = useDouble ? ev.pricing.double : ev.pricing.single;
   return {
     plan: useDouble ? 'double' : 'single',
     planLabel: useDouble ? '2 workshops' : '1 workshop',
+    optionKey: optKey,
     tier: tier.key,
     label: tier.label,
     note: tier.note,
@@ -129,6 +181,11 @@ export function pricingFor(ev, count) {
 }
 
 export function priceOf(ev) {
+  if (ev && ev.optionCounts) {
+    const early = earlyBirdSlots(ev);
+    const singleEarlyOpen = (ev.sessions || []).some((s) => optionEnrolled(ev, s.id) < early);
+    return Number(ev.pricing.single[singleEarlyOpen ? 'early' : 'regular'] || 0);
+  }
   return pricingFor(ev, 1).amount;
 }
 

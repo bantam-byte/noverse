@@ -1186,8 +1186,8 @@ a.detail-item.is-wa svg { color: #57e389; }
 
 .fee-board__grid {
   display: grid;
-  grid-template-columns: minmax(68px, .62fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
   align-items: stretch;
 }
 
@@ -1221,13 +1221,15 @@ a.detail-item.is-wa svg { color: #57e389; }
 .fee-plan-label {
   display: flex;
   align-items: center;
-  padding: 10px 4px 10px 9px;
+  min-width: 0;
+  padding: 10px 8px 10px 10px;
   border-left: 2px solid transparent;
   font-family: var(--display);
-  font-size: clamp(11px, 1.8vw, 13px);
-  line-height: 1.15;
+  font-size: clamp(10.5px, 1.8vw, 12.5px);
+  line-height: 1.2;
   letter-spacing: .02em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: rgba(255, 255, 255, .7);
   transition: color .2s, border-color .2s;
 }
@@ -1799,9 +1801,10 @@ a.detail-item.is-wa svg { color: #57e389; }
   .tc-box { max-height: none; overflow-y: visible; }
   .tc-quickglance span { font-size: 10px; padding: 4px 9px; }
   .fee-board { padding: 11px 10px; }
-  .fee-board__grid { grid-template-columns: minmax(58px, .55fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+  .fee-board__grid { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); gap: 5px; }
+  .fee-plan-label { padding: 8px 6px 8px 8px; font-size: 9.5px; letter-spacing: .01em; }
   .fee-cell { min-height: 46px; padding: 7px 3px; }
-  .fee-cell__price { font-size: clamp(15px, 4.6vw, 20px); }
+  .fee-cell__price { font-size: clamp(14px, 4vw, 20px); }
   .fee-col-head__label { font-size: 9px; }
   .fee-col-head__note { font-size: 8px; }
   .tier-row { flex-wrap: wrap; gap: 4px 10px; }

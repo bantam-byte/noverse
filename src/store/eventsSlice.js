@@ -38,9 +38,11 @@ const eventsSlice = createSlice({
   },
   reducers: {
     updateEnrollment(state, action) {
-      const { eventId, enrolled } = action.payload;
+      const { eventId, enrolled, optionCounts } = action.payload;
       const ev = state.items.find((e) => e.id === Number(eventId));
-      if (ev && Number.isFinite(Number(enrolled))) ev.enrolled = Number(enrolled);
+      if (!ev) return;
+      if (Number.isFinite(Number(enrolled))) ev.enrolled = Number(enrolled);
+      if (optionCounts && typeof optionCounts === 'object') ev.optionCounts = optionCounts;
     }
   },
   extraReducers: (builder) => {
@@ -58,7 +60,9 @@ const eventsSlice = createSlice({
         const live = action.payload.events;
         state.items.forEach((ev) => {
           const row = live[String(ev.id)];
-          if (row && Number.isFinite(Number(row.enrolled))) ev.enrolled = Number(row.enrolled);
+          if (!row) return;
+          if (Number.isFinite(Number(row.enrolled))) ev.enrolled = Number(row.enrolled);
+          if (row.optionCounts && typeof row.optionCounts === 'object') ev.optionCounts = row.optionCounts;
         });
       })
       .addCase(fetchLiveCounts.rejected, (state, action) => {

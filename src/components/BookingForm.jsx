@@ -1,6 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { hasDouble, money, pricingFor, soldOut, tierFor, totalSlots } from '../data/events';
+import {
+  earlyBirdSlots,
+  hasDouble,
+  money,
+  optionKeyFor,
+  pricingFor,
+  soldOut,
+  tierFor,
+  tierForOption,
+  totalSlots
+} from '../data/events';
 import { isValidField, validateFields } from '../utils/booking';
 import { selectBooking } from '../store/bookingSlice';
 import { setField, setSessions, setTerms, submitRegistration, toggleSession, touchField } from '../store/bookingSlice';
@@ -18,8 +28,9 @@ export default function BookingForm({ event }) {
   const selectedSessions = event.sessions.filter((s) => booking.sessions.includes(s.id));
   const count = selectedSessions.length;
   const soldOutEvent = soldOut(event);
-  const tier = tierFor(event);
-  const quote = pricingFor(event, count || 1);
+  const optionKey = optionKeyFor(event, booking.sessions);
+  const tier = optionKey ? tierForOption(event, optionKey) : tierFor(event);
+  const quote = pricingFor(event, booking.sessions);
   const total = count > 0 ? quote.amount : 0;
   const planKey = count > 0 ? quote.plan : null;
   const fieldErrors = validateFields(booking.fields);
@@ -64,9 +75,23 @@ export default function BookingForm({ event }) {
     return <SuccessView event={event} result={booking.result} />;
   }
 
+  const earlyLimit = earlyBirdSlots(event);
+  const bothTier = hasDouble(event) ? tierForOption(event, 'both') : null;
+  const singleAnyEarly = event.sessions.some((s) => tierForOption(event, s.id).key === 'early');
+  const activeSingleTier = count === 1 ? tierForOption(event, booking.sessions[0]).key : (singleAnyEarly ? 'early' : 'regular');
+  const activeDoubleTier = bothTier ? bothTier.key : 'early';
+
   const planSummary = count > 0 ? quote.planLabel + ' · ' + tier.label : 'Select a workshop';
-  const priceHint = 'One workshop is ' + money(event.pricing.single[tier.key]) + ' · Both workshops are ' +
-    money((event.pricing.double || event.pricing.single)[tier.key]) + ' at your current tier.';
+  const priceHint = isMulti
+    ? event.sessions.map((s, idx) => {
+        const sTier = tierForOption(event, s.id);
+        const sPrice = money(event.pricing.single[sTier.key]);
+        const sTag = sTier.earlyLeft > 0 ? `${sTier.earlyLeft}/${earlyLimit} Early Bird` : 'Registration';
+        return `Song ${idx + 1}: ${sPrice} (${sTag})`;
+      }).join(' · ') + (bothTier
+        ? ` · Both: ${money(event.pricing.double[bothTier.key])} (${bothTier.earlyLeft > 0 ? `${bothTier.earlyLeft}/${earlyLimit} Early Bird` : 'Registration'})`
+        : '')
+    : `Workshop: ${money(event.pricing.single[tier.key])} (${tier.note})`;
   const buttonLabel = submitting
     ? 'Saving your spot…'
     : soldOutEvent
@@ -164,6 +189,7 @@ export default function BookingForm({ event }) {
             <div className="session-list" id="sessionList">
               {event.sessions.map((session) => {
                 const checked = booking.sessions.includes(session.id);
+                const sTier = tierForOption(event, session.id);
                 return (
                   <label key={session.id} className={'session-option' + (checked ? ' is-checked' : '')} data-session={session.id}>
                     <input
@@ -188,6 +214,11 @@ export default function BookingForm({ event }) {
                           <Icon name="clock" />
                           {sessionTimeLabel(session)}
                         </span>
+                        <span className="session-option__price">
+                          {sTier.earlyLeft > 0
+                            ? `${money(event.pricing.single.early)} · ${sTier.earlyLeft}/${earlyLimit} Early Bird left`
+                            : `${money(event.pricing.single.regular)} · Early Bird full`}
+                        </span>
                       </span>
                     </span>
                   </label>
@@ -201,7 +232,13 @@ export default function BookingForm({ event }) {
           </div>
         )}
 
-        <FeeBoard event={event} planKey={planKey} tierKey={tier.key} />
+        <FeeBoard
+          event={event}
+          planKey={planKey}
+          tierKey={tier.key}
+          singleTierKey={activeSingleTier}
+          doubleTierKey={activeDoubleTier}
+        />
 
         <div className="tc-container">
           <div className="tc-quickglance">
@@ -298,9 +335,14 @@ function FormGroup({ id, label, hint, value, placeholder, type = 'text', error, 
   );
 }
 
-function FeeBoard({ event, planKey, tierKey }) {
-  const plans = [{ key: 'single', label: '1 Workshop', prices: event.pricing.single }];
-  if (hasDouble(event)) plans.push({ key: 'double', label: '2 Workshops', prices: event.pricing.double });
+function FeeBoard({ event, planKey, tierKey, singleTierKey, doubleTierKey }) {
+  const plans = [
+    { key: 'single', label: '1 Workshop', prices: event.pricing.single, activeTier: singleTierKey || tierKey }
+  ];
+  if (hasDouble(event)) {
+    plans.push({ key: 'double', label: '2 Workshops', prices: event.pricing.double, activeTier: doubleTierKey || tierKey });
+  }
+  const early = earlyBirdSlots(event);
 
   return (
     <div className="fee-board" aria-label="Workshop fees">
@@ -312,11 +354,11 @@ function FeeBoard({ event, planKey, tierKey }) {
         <div className="fee-board__corner" aria-hidden="true" />
         <div className={'fee-col-head' + (tierKey === 'early' ? ' is-active' : '')} data-tier="early">
           <span className="fee-col-head__label">Early Bird</span>
-          <span className="fee-col-head__note">First {event.earlyBirdSlots} slots</span>
+          <span className="fee-col-head__note">First {early} slots</span>
         </div>
         <div className={'fee-col-head' + (tierKey === 'regular' ? ' is-active' : '')} data-tier="regular">
           <span className="fee-col-head__label">Registration</span>
-          <span className="fee-col-head__note">After {event.earlyBirdSlots} slots</span>
+          <span className="fee-col-head__note">After {early} slots</span>
         </div>
 
         {plans.map((plan) => (
@@ -325,14 +367,14 @@ function FeeBoard({ event, planKey, tierKey }) {
               {plan.label}
             </div>
             <div
-              className={'fee-cell fee-cell--early' + (planKey === plan.key && tierKey === 'early' ? ' is-active' : '')}
+              className={'fee-cell fee-cell--early' + (planKey === plan.key && plan.activeTier === 'early' ? ' is-active' : '')}
               data-plan={plan.key}
               data-tier="early"
             >
               <span className="fee-cell__price">{money(plan.prices.early)}</span>
             </div>
             <div
-              className={'fee-cell fee-cell--regular' + (planKey === plan.key && tierKey === 'regular' ? ' is-active' : '')}
+              className={'fee-cell fee-cell--regular' + (planKey === plan.key && plan.activeTier === 'regular' ? ' is-active' : '')}
               data-plan={plan.key}
               data-tier="regular"
             >
@@ -342,7 +384,9 @@ function FeeBoard({ event, planKey, tierKey }) {
         ))}
       </div>
       <p className="fee-board__note">
-        First {event.earlyBirdSlots} slots are Early Bird. Remaining slots up to {totalSlots(event)} are Registration.
+        {event.sessions.length > 1
+          ? `First ${early} slots each for Song 1, Song 2, and Both get Early Bird. Remaining slots up to ${totalSlots(event)} are Registration.`
+          : `First ${early} slots are Early Bird. Remaining slots up to ${totalSlots(event)} are Registration.`}
       </p>
     </div>
   );
