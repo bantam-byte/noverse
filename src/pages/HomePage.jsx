@@ -132,7 +132,7 @@ export default function HomePage() {
 
               <footer className="grid-foot">
                 <span>© 2027 Noverse</span>
-                <span>Bangalore · 9–10 Jan 2027</span>
+                <span>Bangalore · Jan 2027</span>
                 <a href="https://instagram.com/noversejam" target="_blank" rel="noopener noreferrer">@noversejam</a>
               </footer>
             </div>

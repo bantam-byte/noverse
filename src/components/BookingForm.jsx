@@ -210,10 +210,12 @@ export default function BookingForm({ event }) {
                           <Icon name="calendar" />
                           {session.day ? sessionDateLabel(session.day) : sessionDateLabel(event.date)}
                         </span>
-                        <span className="session-option__time">
-                          <Icon name="clock" />
-                          {sessionTimeLabel(session)}
-                        </span>
+                        {sessionTimeLabel(session) ? (
+                          <span className="session-option__time">
+                            <Icon name="clock" />
+                            {sessionTimeLabel(session)}
+                          </span>
+                        ) : null}
                         <span className="session-option__price">
                           {sTier.earlyLeft > 0
                             ? `${money(event.pricing.single.early)} · ${sTier.earlyLeft}/${earlyLimit} Early Bird left`
@@ -399,6 +401,7 @@ function sessionDateLabel(iso) {
 }
 
 function sessionTimeLabel(session) {
+  if (!session.start || !session.end) return '';
   return formatTime(session.start) + ' – ' + formatTime(session.end);
 }
 

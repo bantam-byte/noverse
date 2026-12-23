@@ -41,7 +41,7 @@ export default function SuccessView({ event, result }) {
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
-  const timeLine = sessions.length
+  const timeLine = sessions.length && sessions[0].start && sessions[sessions.length - 1].end
     ? fmtTime(sessions[0].start) + ' – ' + fmtTime(sessions[sessions.length - 1].end)
     : '';
 
@@ -165,7 +165,7 @@ export default function SuccessView({ event, result }) {
         <TicketRow label="Event" value={event.title} />
         <TicketRow label="Sessions" value={sessionNames} />
         <TicketRow label="Date" value={dateRangeLong(event)} />
-        <TicketRow label="Time" value={timeLine} />
+        {timeLine ? <TicketRow label="Time" value={timeLine} /> : null}
         <TicketRow label="Venue" value={event.venue} />
         <TicketRow label="Tier" value={tierLabel} />
         <TicketRow label="Amount" value={money(total)} />

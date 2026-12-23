@@ -24,6 +24,7 @@ export function parseDate(iso) {
 }
 
 export function fmtTime(hhmm) {
+  if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return '';
   const p = hhmm.split(':').map(Number);
   let h = p[0];
   const m = p[1];
@@ -50,6 +51,7 @@ export function money(n) {
 export function timeRange(ev) {
   const first = ev.sessions[0];
   const last = ev.sessions[ev.sessions.length - 1];
+  if (!first || !last || !first.start || !last.end) return '';
   return fmtTime(first.start) + ' – ' + fmtTime(last.end);
 }
 
@@ -234,6 +236,37 @@ export const EVENTS = [
     sessions: [
       { id: 's1', name: 'Song 01 — Use Your Body', day: '2027-01-09', start: '18:00', end: '20:00', badge: 'Day One' },
       { id: 's2', name: 'Song 02 — Twist', day: '2027-01-10', start: '18:00', end: '20:00', badge: 'Day Two' }
+    ]
+  },
+  {
+    id: 131,
+    code: 'JAM/02',
+    title: 'Kamalesh — NOVERSE Jam',
+    short: 'KAMALESH',
+    kicker: 'DANCE BANGALORE · 2 SONGS',
+    artist: 'KAMALESH',
+    date: '2027-01-30',
+    endDate: '2027-01-31',
+    venue: 'Dance Bangalore · Bangalore',
+    venueShort: 'BANGALORE · INDIA',
+    earlyBirdSlots: 20,
+    totalSlots: 90,
+    enrolled: 0,
+    art: 2,
+    poster: 'assets/posters/kamalesh.jpg',
+    rawPoster: true,
+    instagram: '@noversejam',
+    contactPhone: '+918951191450',
+    contactDisplay: '+91 895 1191 450',
+    description:
+      'NOVERSE presents Kamalesh (Studio Maya) in Bangalore for two nights at Dance Bangalore — Song 01 is Taal Se Taal Mila, Song 02 is Bananza - Akon.\n\nBook one workshop or run both. First 20 slots per option get the early bird price; the rest move to registration.',
+    pricing: {
+      single: { early: 799, regular: 999 },
+      double: { early: 1499, regular: 1799 }
+    },
+    sessions: [
+      { id: 's1', name: 'Song 01 — Taal Se Taal Mila', day: '2027-01-30', badge: 'Day One' },
+      { id: 's2', name: 'Song 02 — Bananza - Akon', day: '2027-01-31', badge: 'Day Two' }
     ]
   }
 ];

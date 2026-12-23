@@ -96,7 +96,7 @@ export default function WorkshopPage() {
               <p className="ws-desc">{event.description}</p>
               <div className="ws-details">
                 <span className="detail-item"><Icon name="calendar" />{dateRangeLong(event)}</span>
-                <span className="detail-item"><Icon name="clock" />{timeRange(event)}</span>
+                {timeRange(event) ? <span className="detail-item"><Icon name="clock" />{timeRange(event)}</span> : null}
                 <span className="detail-item"><Icon name="pin" />{event.venue}</span>
                 <a
                   className="detail-item"

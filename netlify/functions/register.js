@@ -54,6 +54,19 @@ const EVENTS = {
       s1: 'Song 01 — Use Your Body',
       s2: 'Song 02 — Twist'
     }
+  },
+  131: {
+    title: 'Kamalesh — NOVERSE Jam',
+    earlyBirdSlots: 20,
+    totalSlots: 90,
+    pricing: {
+      single: { early: 799, regular: 999 },
+      double: { early: 1499, regular: 1799 }
+    },
+    sessions: {
+      s1: 'Song 01 — Taal Se Taal Mila',
+      s2: 'Song 02 — Bananza - Akon'
+    }
   }
 };
 

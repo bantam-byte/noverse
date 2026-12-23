@@ -6,6 +6,7 @@ import Icon from './Icons';
 export default function EventCard({ event, index }) {
   const tier = tierFor(event);
   const isSoldOut = soldOut(event);
+  const time = timeRange(event);
 
   return (
     <article className="event-card" data-event-id={event.id} style={{ '--i': index }}>
@@ -20,7 +21,7 @@ export default function EventCard({ event, index }) {
           <h2 className="event-card__title" id={'evt-title-' + event.id}>{event.title}</h2>
           <div className="event-card__meta">
             <span className="meta-item"><Icon name="calendar" />{dateRangeShort(event)}</span>
-            <span className="meta-item"><Icon name="clock" />{timeRange(event)}</span>
+            {time ? <span className="meta-item"><Icon name="clock" />{time}</span> : null}
           </div>
           <div className="event-card__foot">
             <span className="price-badge">{money(priceOf(event))}</span>
