@@ -268,5 +268,33 @@ export const EVENTS = [
       { id: 's1', name: 'Song 01 — Taal Se Taal Mila', day: '2027-01-30', badge: 'Day One' },
       { id: 's2', name: 'Song 02 — Bananza - Akon', day: '2027-01-31', badge: 'Day Two' }
     ]
+  },
+  {
+    id: 132,
+    code: 'JAM/03',
+    title: 'Tejash — NOVERSE Jam',
+    short: 'TEJASH',
+    kicker: 'DANCE BANGALORE · 1 SONG',
+    artist: 'TEJASH',
+    date: '2027-01-16',
+    venue: 'Dance Bangalore · Bangalore',
+    venueShort: 'BANGALORE · INDIA',
+    earlyBirdSlots: 20,
+    totalSlots: 90,
+    enrolled: 0,
+    art: 3,
+    poster: 'assets/posters/tejash.jpg',
+    rawPoster: true,
+    instagram: '@noversejam',
+    contactPhone: '+918951191450',
+    contactDisplay: '+91 895 1191 450',
+    description:
+      'NOVERSE presents Tejash Shakthi in Bangalore for a single-song workshop at Dance Bangalore — Konji Pesida Vanaam.\n\nFirst 20 slots get the early bird price (₹799); after 20 + on-spot move to ₹999.',
+    pricing: {
+      single: { early: 799, regular: 999 }
+    },
+    sessions: [
+      { id: 's1', name: 'Song — Konji Pesida Vanaam', day: '2027-01-16', badge: '1 Song' }
+    ]
   }
 ];
